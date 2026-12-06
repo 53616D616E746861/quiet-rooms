@@ -16,6 +16,7 @@ const rooms={
 };
 const sessions=new Map();const MAX_SESSIONS=500,ttl=24*3600*1000;
 const imageCache=new Map();
+let rendering=false;
 function json(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Access-Control-Allow-Origin':'*'});res.end(JSON.stringify(data));}
 function error(res,status,message){json(res,status,{error:message});}
 function links(slug){return {self:'/api/v1/rooms/'+slug, image:'/api/v1/rooms/'+slug+'/image',browser:'/?agent_room='+slug};}
@@ -38,16 +39,20 @@ async function content(slug,object,entry,page){
 function body(req){return new Promise((resolve,reject)=>{let s='';req.on('data',c=>{s+=c;if(s.length>8192){reject(new Error('Request too large'));req.destroy();}});req.on('end',()=>{try{resolve(s?JSON.parse(s):{});}catch{reject(new Error('Invalid JSON'));}});req.on('error',reject);});}
 function safeNumber(n){return Number.isSafeInteger(n)&&n>=0;}
 async function screenshot(slug){
+ if(rendering){const e=new Error('A capture is already running; try again');e.status=429;throw e;}
  const cached=imageCache.get(slug);if(cached&&Date.now()-cached.time<300000)return cached.bytes;
  let chromium;try{({chromium}=await import('playwright'));}catch{const e=new Error('Image rendering requires Playwright: npm install --no-save playwright && npx playwright install chromium');e.status=501;throw e;}
- const browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader','--disable-web-security']});
+ rendering=true;
+ let browser;
+ try{browser=await chromium.launch({headless:true,args:['--enable-webgl','--use-gl=angle','--use-angle=swiftshader']});
  try{const page=await browser.newPage({viewport:{width:960,height:600},deviceScaleFactor:1});
  await page.goto(origin+'/?agent_room='+slug,{waitUntil:'load',timeout:20000});
  await page.waitForFunction(()=>document.body.dataset.agentRoomReady==='true',{timeout:20000});
  await page.waitForTimeout(900);
  const bytes=await page.locator('#world').screenshot({type:'png',timeout:15000});
  imageCache.set(slug,{time:Date.now(),bytes});return bytes;
- }finally{await browser.close();}
+ }finally{if(browser)await browser.close();rendering=false;}
+ }catch(e){rendering=false;throw e;}
 }
 const mimes={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.png':'image/png','.mp3':'audio/mpeg','.txt':'text/plain; charset=utf-8'};
 const server=http.createServer(async(req,res)=>{
