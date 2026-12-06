@@ -406,7 +406,20 @@ $('bookNext').onclick=()=>{if(openVolume?.pages&&bookPageIndex<openVolume.pages.
 $('bookClose').onclick=()=>bookReader.close();
 bookReader.addEventListener('close',()=>{modal=false;keys={};drag=null;openVolume=null;bookPageIndex=0;document.body.classList.remove('reading-book');delete bookReader.dataset.bookId;canvas.focus({preventScroll:true});});
 function advance(){if(pageIndex>=0&&pageIndex<passage.pages.length-1){pageIndex++;renderPage();}else dismiss(pageIndex>=0);}
-$('enter').onclick=()=>{active=true;$('intro').hidden=true;document.body.classList.add('playing');music.start();};$('close').onclick=advance;$('help').onclick=()=>{keys={};drag=null;settings.showModal();document.body.classList.add('settings-open');};$('settingsClose').onclick=()=>settings.close();settings.addEventListener('close',()=>{keys={};drag=null;document.body.classList.remove('settings-open');});$('reset').onclick=()=>{reset();dismiss();};
+$('enter').onclick=()=>{active=true;$('intro').hidden=true;document.body.classList.add('playing');music.start();};
+// Read-only capture view for the optional agent HTTP adapter. Ordinary play is unchanged.
+const agentRoom=new URLSearchParams(location.search).get('agent_room');
+if(agentRoom&&Object.hasOwn({sky:1,sunflower:1,moon:1,evening:1},agentRoom)){
+ const captureEntrances={
+  sky:{x:0,z:7.7,yaw:0},sunflower:{x:16.6,z:15.5,yaw:-Math.PI/2},
+  moon:{x:9.5,z:26.6,yaw:Math.PI},evening:{x:-4.5,z:34,yaw:Math.PI/2}
+ };
+ const pose=captureEntrances[agentRoom];
+ camera.position.set(pose.x,1.65,pose.z);yaw=pose.yaw;pitch=.03;
+ active=true;$('intro').hidden=true;document.body.classList.add('playing');
+ document.body.dataset.agentRoomReady='true';
+}
+$('close').onclick=advance;$('help').onclick=()=>{keys={};drag=null;settings.showModal();document.body.classList.add('settings-open');};$('settingsClose').onclick=()=>settings.close();settings.addEventListener('close',()=>{keys={};drag=null;document.body.classList.remove('settings-open');});$('reset').onclick=()=>{reset();dismiss();};
 function interact(){
  if(!active||modal||near===null)return;
  if(near==='book'&&nearBook){openBook(nearBook);return;}
